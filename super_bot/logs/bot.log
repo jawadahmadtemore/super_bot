@@ -1,0 +1,8 @@
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.start
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.menu
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.tools_handler
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.admin
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.groups
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.daily
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.games
+2026-11-29 17:01:47 | INFO | super_bot | Loaded router: handlers.security

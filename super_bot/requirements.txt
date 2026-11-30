@@ -1,0 +1,16 @@
+aiogram>=3.13
+Pillow>=10.4
+PyMuPDF>=1.24
+pypdf>=4.3
+qrcode>=7.4
+python-barcode>=0.15
+requests>=2.32
+aiohttp>=3.10
+psutil>=6.0
+python-dotenv>=1.0
+pytesseract>=0.3.13
+pyzbar>=0.1.9
+hijri-converter>=2.3
+jdatetime>=5.0
+speedtest-cli>=2.1
+python-whois>=0.9
