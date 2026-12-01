@@ -24,11 +24,11 @@ CATEGORIES = {
     "internet": {"en": "🌐 Internet Tools", "ps": "🌐 د انټرنیټ وسایل", "fa": "🌐 ابزارهای اینترنت"},
     "calculator": {"en": "🔢 Calculator", "ps": "🔢 حساب کوونکی", "fa": "🔢 ماشین حساب"},
     "education": {"en": "📚 Education", "ps": "📚 زده کړه", "fa": "📚 آموزش"},
-    "entertainment": {"en": "🎮 Entertainment", "ps": "🎮 تفریح", "fa": "🎮 سرگرمی"},
+    "entertainment": {"en": "🎮 Entertainment", "ps": "🎮 ساتیري", "fa": "🎮 سرگرمی"},
     "groups": {"en": "👥 Group Management", "ps": "👥 د ګروپ مدیریت", "fa": "👥 مدیریت گروه"},
     "daily": {"en": "⏰ Daily Tools", "ps": "⏰ ورځني وسایل", "fa": "⏰ ابزارهای روزانه"},
     "security": {"en": "🔐 Security Tools", "ps": "🔐 امنیتي وسایل", "fa": "🔐 ابزارهای امنیتی"},
-    "admin": {"en": "⚙️ Admin Panel", "ps": "⚙️ د مدیر برخه", "fa": "⚙️ پنل مدیریت"},
+    "admin": {"en": "⚙️ Admin Panel", "ps": "⚙️ د مدیر پینل", "fa": "⚙️ پنل مدیریت"},
     "social": {"en": "📥 Social Media Download", "ps": "📥 د سوشل میډیا ډاونلوډ", "fa": "📥 دانلود شبکه‌های اجتماعی"},
 }
 

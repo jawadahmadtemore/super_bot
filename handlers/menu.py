@@ -32,12 +32,13 @@ CATEGORY_TITLES = {
     "internet": {"🌐 Internet Tools", "🌐 د انټرنټ وسایل", "🌐 ابزارهای اینترنت"},
     "calculator": {"🔢 Calculator", "🔢 حساب کوونکی", "🔢 ماشین حساب"},
     "education": {"📚 Education", "📚 زده کړه", "📚 آموزش"},
-    "entertainment": {"🎮 Entertainment", "🎮 ساتیري", "🎮 سرگرمی"},
+    "entertainment": {"🎮 Entertainment", "🎮 ساتیري", "🎮 تفریح", "🎮 سرگرمی"},
     "group": {"👥 Group Management", "👥 د ګروپ مدیریت", "👥 مدیریت گروه"},
+    "groups": {"👥 Group Management", "👥 د ګروپ مدیریت", "👥 مدیریت گروه"},
     "daily": {"⏰ Daily Tools", "⏰ ورځني وسایل", "⏰ ابزارهای روزانه"},
     "security": {"🔐 Security Tools", "🔐 امنیتي وسایل", "🔐 ابزارهای امنیتی"},
     "social": {"📥 Social Media Download", "📥 د سوشل میډیا ډاونلوډ", "📥 دانلود شبکه‌های اجتماعی"},
-    "admin": {"⚙️ Admin Panel", "⚙️ د مدیر پینل", "⚙️ پنل مدیریت"},
+    "admin": {"⚙️ Admin Panel", "⚙️ د مدیر برخه", "⚙️ د مدیر پینل", "⚙️ پنل مدیریت"},
 }
 
 BACK_TITLES = {"🔙 Back", "🔙 شاته", "🔙 بازگشت", "🏠 Main Menu", "🏠 اصلي مینو", "🏠 منوی اصلی"}
@@ -132,19 +133,40 @@ async def msg_back(message: Message, state: FSMContext) -> None:
 
 @router.message(F.text)
 async def msg_category_button(message: Message, state: FSMContext) -> None:
-    """ReplyKeyboard category buttons (exact titles, any language)."""
+    """ReplyKeyboard category buttons (exact titles, any language).
+
+    Uses category_key_from_text() first — it knows every label the
+    keyboard actually shows — so a wording mismatch can never make
+    a button dead again (that is what broke Admin Panel and
+    Entertainment in Pashto).
+    """
+    from keyboards.main_menu import category_key_from_text
+
     text = (message.text or "").strip()
-    for category, titles in CATEGORY_TITLES.items():
-        if text in titles:
-            lang = _lang(message.from_user.id) if message.from_user else "en"
-            await state.clear()
-            await message.answer(
-                _t(lang, "choose_tool").format(category=_category_name(category, lang)),
-                reply_markup=category_kb(category, lang),
-            )
+    category = category_key_from_text(text)
+    if category is None:
+        for cat, titles in CATEGORY_TITLES.items():
+            if text in titles:
+                category = cat
+                break
+    if category is None:
+        # Not a category button: let other routers / handlers deal with it.
+        return
+    category = "groups" if category == "group" else category
+    lang = _lang(message.from_user.id) if message.from_user else "en"
+    await state.clear()
+    # Admin Panel is admin-only: check here so a non-admin gets the
+    # denial in their own language instead of an empty tool list.
+    if category == "admin":
+        from config import ADMIN_ID
+
+        if not message.from_user or message.from_user.id != ADMIN_ID:
+            await message.answer(_t(lang, "admin_only"))
             return
-    # Not a category button: let other routers / handlers deal with it.
-    return
+    await message.answer(
+        _t(lang, "choose_tool").format(category=_category_name(category, lang)),
+        reply_markup=category_kb(category, lang),
+    )
 
 
 def back_keyboard(lang: str):

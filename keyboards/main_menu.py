@@ -34,12 +34,12 @@ CATEGORIES: list[tuple[str, str, str, str, str]] = [
     ("internet", "🌐", "Internet Tools", "د انټرنیټ وسایل", "ابزارهای اینترنت"),
     ("calculator", "🔢", "Calculator", "حساب کوونکی", "ماشین حساب"),
     ("education", "📚", "Education", "زده کړه", "آموزش"),
-    ("entertainment", "🎮", "Entertainment", "تفریح", "سرگرمی"),
+    ("entertainment", "🎮", "Entertainment", "ساتیري", "سرگرمی"),
     ("groups", "👥", "Group Management", "د ګروپ مدیریت", "مدیریت گروه"),
     ("daily", "⏰", "Daily Tools", "ورځني وسایل", "ابزارهای روزانه"),
     ("security", "🔐", "Security Tools", "امنیتي وسایل", "ابزارهای امنیتی"),
     ("social", "📥", "Social Media Download", "د سوشل میډیا ډاونلوډ", "دانلود شبکه‌های اجتماعی"),
-    ("admin", "⚙️", "Admin Panel", "د مدیر برخه", "پنل مدیریت"),
+    ("admin", "⚙️", "Admin Panel", "د مدیر پینل", "پنل مدیریت"),
 ]
 
 # Plural / alternate spellings -> the singular key tools.py uses.
@@ -138,16 +138,16 @@ def category_kb(category: str, lang: str = "en") -> InlineKeyboardMarkup:
         builder.button(text=name, callback_data=cb)
     builder.adjust(2)
     builder.row(
-        InlineKeyboardButton(text=get_text(lang, "back"), callback_data="menu:main"),
-        InlineKeyboardButton(text=get_text(lang, "main"), callback_data="menu:main"),
+        InlineKeyboardButton(text=get_text(lang, "back"), callback_data="back_main"),
+        InlineKeyboardButton(text=get_text(lang, "main"), callback_data="back_main"),
     )
     return builder.as_markup()
 
 
 def back_kb(lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=get_text(lang, "back"), callback_data="menu:main"),
-        InlineKeyboardButton(text=get_text(lang, "main"), callback_data="menu:main"),
+        InlineKeyboardButton(text=get_text(lang, "back"), callback_data="back_main"),
+        InlineKeyboardButton(text=get_text(lang, "main"), callback_data="back_main"),
     ]])
 
 

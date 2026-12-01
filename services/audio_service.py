@@ -250,30 +250,58 @@ async def split_audio(input_path: Path, out_dir: Path, parts: int = 2,
     return outs
 
 
+# Real voices (Microsoft Edge TTS — free, no API key, no account).
+# These are actual native voices, not a fallback accent:
+# Pashto: ps-AF-LatifaNeural, Dari: fa-IR-DilaraNeural, English: en-US-AriaNeural.
+_TTS_VOICES = {
+    "ps": "ps-AF-LatifaNeural",
+    "fa": "fa-IR-DilaraNeural",
+    "en": "en-US-AriaNeural",
+}
+
+
 def text_to_speech(text: str, lang_code: str, out_path: Path) -> tuple[Path, str, bool]:
-    """Read ``text`` aloud with gTTS (free Google TTS, needs internet).
+    """Read ``text`` aloud with a real native voice (Edge TTS, free).
 
     Returns (mp3_path, voice_lang_used, fell_back_to_english).
-    gTTS is imported lazily, so the bot starts fine without it.
-    Pashto ('ps'): gTTS accepts the code but Google's Pashto voice is
-    weak — if it fails we fall back to the English voice and report it.
+    Tries Edge TTS first (real Pashto/Dari/English voices), then gTTS
+    as a fallback. Both are imported lazily, so the bot starts fine
+    without either installed.
     """
     clean = (text or "").strip()
     if not clean:
         raise ValueError("No text to read aloud.")
     if len(clean) > 2000:
         raise ValueError("Text is too long for text-to-speech (max 2000 characters).")
-    try:
-        from gtts import gTTS  # type: ignore[import-untyped]
-    except ImportError:
-        raise RuntimeError(
-            "Text-to-speech needs the gtts package. Install it with: pip install gtts"
-        )
     out = _prepare_output(Path(out_path))
     if out.suffix.lower() != ".mp3":
         out = out.with_suffix(".mp3")
     requested = (lang_code or "en").lower()
-    # Try the requested voice first, then English as a fallback.
+    # 1) Edge TTS — real native voice for the requested language.
+    try:
+        import edge_tts  # type: ignore[import-untyped]
+
+        voice = _TTS_VOICES.get(requested, _TTS_VOICES["en"])
+
+        async def _speak():
+            await edge_tts.Communicate(clean, voice).save(str(out))
+
+        asyncio.run(_speak())
+        if out.is_file() and out.stat().st_size > 0:
+            return out, requested, False
+    except ImportError:
+        pass
+    except Exception:
+        if out.exists():
+            out.unlink(missing_ok=True)
+    # 2) gTTS fallback (English voice if the requested one fails).
+    try:
+        from gtts import gTTS  # type: ignore[import-untyped]
+    except ImportError:
+        raise RuntimeError(
+            "Text-to-speech needs the edge-tts or gtts package. "
+            "Install it with: pip install edge-tts gtts"
+        )
     for attempt, code in enumerate(dict.fromkeys([requested, "en"])):
         try:
             gTTS(text=clean, lang=code, slow=False).save(str(out))

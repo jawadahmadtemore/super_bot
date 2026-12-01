@@ -21,6 +21,7 @@ python-barcode>=0.15
 requests>=2.32
 aiohttp>=3.10
 python-dotenv>=1.0
+edge-tts>=6.1
 gtts>=2.5
 
 # Optional, install later one at a time (bot works without them):

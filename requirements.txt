@@ -14,5 +14,6 @@ hijri-converter>=2.3
 jdatetime>=5.0
 speedtest-cli>=2.1
 python-whois>=0.9
+edge-tts>=6.1
 gtts>=2.5
 yt-dlp>=2024.1
