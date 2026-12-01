@@ -20,11 +20,35 @@ import mimetypes
 import urllib.parse
 from pathlib import Path
 
-# Cobalt API instances, tried in order (official first).
+# Cobalt API instances, tried in order.
+# NOTE (2026): every public Cobalt instance that passes YouTube now
+# usually requires a Cloudflare Turnstile challenge, which a server
+# cannot solve — server-to-server calls often return
+# "error.api.auth.turnstile.missing". They are still tried (policies
+# change), but Cobalt is NOT relied on alone any more. Community
+# instances with Turnstile disabled are tried first.
 COBALT_INSTANCES = (
+    "https://cobaltapi.kittycat.boo",
+    "https://api.cobalt.liubquanti.click",
+    "https://cobaltapi.squair.xyz",
+    "https://api.cobalt.rpkiinval.id",
     "https://api.cobalt.tools",
-    "https://co.wuk.sh",
-    "https://cobalt.stream.gdn",
+)
+
+# yt-dlp YouTube player clients, tried in order (March 2026 combos).
+# "tv,web_embedded" with player_skip=webpage is currently the most
+# reliable; the others are fallbacks when YouTube gates one client.
+YT_PLAYER_CLIENT_SETS = (
+    (["tv", "web_embedded"], ["webpage"]),
+    (["android_vr", "tv_downgraded", "web"], []),
+    (["android", "ios", "web"], []),
+    (["mweb", "tv"], []),
+)
+
+# Piped (free YouTube frontend API) instances, for YouTube only.
+PIPED_INSTANCES = (
+    "https://pipedapi.kavin.rocks",
+    "https://pipedapi.adminforge.de",
 )
 
 MAX_VIDEO_MB = 19
@@ -82,14 +106,67 @@ def _cobalt_download_url(url: str) -> str:
             last_error = f"{base}: {exc}"
             continue
         status = data.get("status")
-        if status in ("stream", "redirect") and data.get("url"):
+        if status in ("stream", "redirect", "tunnel") and data.get("url"):
             return data["url"]
         if status == "picker" and data.get("picker"):
             first = data["picker"][0]
             if isinstance(first, dict) and first.get("url"):
                 return first["url"]
-        last_error = data.get("text") or data.get("error", {}).get("code") or f"status={status}"
+        err = data.get("error", {}) if isinstance(data.get("error"), dict) else {}
+        last_error = (
+            err.get("code")
+            or data.get("text")
+            or f"status={status}"
+        )
+        # Turnstile-protected instance: no point retrying it further,
+        # but keep trying the other instances.
+        if "turnstile" in str(last_error).lower():
+            last_error = f"{base}: Turnstile challenge required (server cannot solve it)"
     raise RuntimeError(f"Cobalt could not get a download link ({last_error}).")
+
+
+def _piped_download_url(url: str) -> str:
+    """YouTube only: ask a Piped instance for a direct video URL."""
+    import requests
+
+    video_id = None
+    u = (url or "").strip()
+    if "youtu.be/" in u:
+        video_id = u.split("youtu.be/", 1)[1].split("?")[0].split("/")[0]
+    elif "v=" in u:
+        video_id = urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v", [None])[0]
+    if not video_id:
+        raise RuntimeError("Piped: could not find a YouTube video ID in the link.")
+    last_error = "no Piped instance answered"
+    for base in PIPED_INSTANCES:
+        try:
+            resp = requests.get(f"{base.rstrip('/')}/streams/{video_id}", timeout=30)
+            if resp.status_code != 200:
+                last_error = f"{base}: HTTP {resp.status_code}"
+                continue
+            data = resp.json()
+        except Exception as exc:
+            last_error = f"{base}: {exc}"
+            continue
+        streams = data.get("videoStreams") or []
+        # Prefer a muxed mp4 <= 720p (small enough for Telegram).
+        best = None
+        for s in streams:
+            if not isinstance(s, dict) or not s.get("url"):
+                continue
+            if s.get("format") not in (None, "MPEG_4", "MP4"):
+                continue
+            q = str(s.get("quality") or "")
+            if q in ("720p", "480p", "360p"):
+                best = s["url"]
+                if q == "720p":
+                    break
+        if best:
+            return best
+        if streams:
+            return streams[0]["url"]
+        last_error = "Piped: no video streams in the reply"
+    raise RuntimeError(f"Piped could not get a download link ({last_error}).")
 
 
 def _download_http(url: str, out_dir: Path, limit: int) -> Path:
@@ -146,18 +223,25 @@ def get_video_info(url: str) -> dict:
             "Please send a valid YouTube, TikTok, Instagram or Facebook video link."
         )
     YoutubeDL = _check_ytdlp()
-    # Android/iOS player clients often bypass YouTube's bot check
-    # that blocks the default web client from datacentre IPs.
-    opts = {"quiet": True, "no_warnings": True, "skip_download": True,
-            "noplaylist": True,
-            "extractor_args": {"youtube": {"player_client": ["android", "ios", "web"]}}}
-    try:
-        with YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-    except Exception as exc:
+    last_exc: Exception | None = None
+    for clients, skip in YT_PLAYER_CLIENT_SETS:
+        opts: dict = {"quiet": True, "no_warnings": True, "skip_download": True,
+                      "noplaylist": True,
+                      "extractor_args": {"youtube": {"player_client": clients}}}
+        if skip:
+            opts["extractor_args"]["youtube"]["player_skip"] = skip
+        try:
+            with YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+            break
+        except Exception as exc:
+            last_exc = exc
+            info = None
+            continue
+    if not info:
         raise RuntimeError(
             f"Could not read that video. The site may block downloads "
-            f"or the link may be private. ({exc})"
+            f"or the link may be private. ({last_exc})"
         )
     if not info:
         raise RuntimeError("Could not read that video.")
@@ -180,31 +264,54 @@ def download_video(url: str, out_dir: Path, max_mb: int = MAX_VIDEO_MB) -> tuple
     limit = max(1, int(max_mb)) * 1024 * 1024
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    # 1) Cobalt first — no cookies, no login, handles YouTube's bot check.
+    # 1) Cobalt first — no cookies, no login (often Turnstile-blocked
+    #    for servers in 2026, so it is only the first try, not the only one).
+    cobalt_error = ""
     try:
         direct = _cobalt_download_url(url)
         path = _download_http(direct, out_dir, limit)
         return path, path.stem
     except Exception as cobalt_exc:
         cobalt_error = str(cobalt_exc)
-    # 2) yt-dlp fallback, with Android/iOS player clients.
+    # 2) Piped (YouTube only) — a free frontend API with direct links.
+    piped_error = ""
+    if "youtube.com" in url.lower() or "youtu.be" in url.lower():
+        try:
+            direct = _piped_download_url(url)
+            path = _download_http(direct, out_dir, limit)
+            return path, path.stem
+        except Exception as exc:
+            piped_error = str(exc)
+    # 3) yt-dlp, trying several YouTube player-client combos in turn.
     YoutubeDL = _check_ytdlp()
-    opts = {
-        "quiet": True, "no_warnings": True, "noplaylist": True,
-        "format": f"best[filesize<{limit}][ext=mp4]/best[filesize<{limit}]/best",
-        "outtmpl": str(out_dir / "%(title).50s_%(id)s.%(ext)s"),
-        "merge_output_format": "mp4",
-        "extractor_args": {"youtube": {"player_client": ["android", "ios", "web"]}},
-    }
-    try:
-        with YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-    except Exception as exc:
+    last_exc: Exception | None = None
+    info = None
+    for clients, skip in YT_PLAYER_CLIENT_SETS:
+        opts: dict = {
+            "quiet": True, "no_warnings": True, "noplaylist": True,
+            "format": f"best[filesize<{limit}][ext=mp4]/best[filesize<{limit}]/best",
+            "outtmpl": str(out_dir / "%(title).50s_%(id)s.%(ext)s"),
+            "merge_output_format": "mp4",
+            "extractor_args": {"youtube": {"player_client": clients}},
+        }
+        if skip:
+            opts["extractor_args"]["youtube"]["player_skip"] = skip
+        try:
+            with YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+            break
+        except Exception as exc:
+            last_exc = exc
+            info = None
+            continue
+    if not info:
         raise RuntimeError(
-            "Download failed. YouTube/Cobalt blocked this video "
-            f"(Cobalt: {cobalt_error[:200]}; yt-dlp: {exc}). "
+            "Download failed. YouTube blocked every free method from this "
+            "server (Cobalt: "
+            f"{cobalt_error[:150]}; Piped: {piped_error[:150]}; yt-dlp: {last_exc}). "
             "The video may be private, age-restricted, or larger than 19 MB. "
-            "Try another link."
+            "Try a shorter public video, or try again later — YouTube's "
+            "bot block on datacentre IPs is often temporary."
         )
     if not info:
         raise RuntimeError("Download failed: no video was saved.")
