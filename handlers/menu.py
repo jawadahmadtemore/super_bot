@@ -152,6 +152,15 @@ async def msg_category_button(message: Message, state: FSMContext) -> None:
     """
     from keyboards.main_menu import category_key_from_text
 
+    # If a wizard / tool input is waiting (FSM state set), this text
+    # belongs to that wizard — do not hijack it as a category button.
+    # (Menu runs last, so the wizard handler above already had its
+    # chance; this guard is for text that looks like a category name.)
+    try:
+        if await state.get_state() is not None:
+            return
+    except Exception:
+        pass
     text = (message.text or "").strip()
     category = category_key_from_text(text)
     if category is None:

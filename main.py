@@ -28,7 +28,6 @@ logger = setup_logging()
 # can still start while the project is being assembled.
 ROUTER_MODULES = [
     "handlers.start",
-    "handlers.menu",
     "handlers.tools_handler",
     "handlers.admin",
     "handlers.ads",
@@ -36,6 +35,13 @@ ROUTER_MODULES = [
     "handlers.daily",
     "handlers.games",
     "handlers.security",
+    # handlers.menu LAST on purpose: it has a catch-all F.text handler
+    # for the ReplyKeyboard category buttons. If it ran first it would
+    # swallow every plain-text message, so FSM wizards (ad wizard,
+    # admin tools, group/daily tools, tool inputs) would never reply.
+    # State-filtered handlers above match first when a wizard is active;
+    # menu only sees the message when no wizard claimed it.
+    "handlers.menu",
 ]
 
 
