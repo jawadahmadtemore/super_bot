@@ -1,0 +1,32 @@
+# Termux-safe install list for the Super Bot (Android phone only)
+# Use this INSTEAD of requirements.txt on Termux.
+#   pip install -r requirements-termux.txt
+#
+# Why this list:
+# - PyMuPDF REMOVED: its 89 MB source build stalls on Termux.
+#   The bot still starts without it. pypdf covers PDF merge, split,
+#   rotate, delete, reorder, extract text, info and compress.
+#   Only PDF-to-images, watermark, page numbers and TXT-to-PDF need
+#   PyMuPDF, and they show a clear message if it is missing.
+# - psutil REMOVED: it does not support Android ("platform android
+#   is not supported") and no code in this project uses it.
+# - Everything left here is needed to start the bot. The optional
+#   packages below are loaded lazily (only when their tool is used),
+#   so the bot runs fine without them. Add them one at a time later.
+aiogram>=3.13
+Pillow>=10.4
+pypdf>=4.3
+qrcode>=7.4
+python-barcode>=0.15
+requests>=2.32
+aiohttp>=3.10
+python-dotenv>=1.0
+
+# Optional, install later one at a time (bot works without them):
+# pytesseract>=0.3.13        # OCR only; also needs: pkg install tesseract
+# hijri-converter>=2.3       # Hijri dates only
+# jdatetime>=5.0             # Jalali dates only
+# speedtest-cli>=2.1         # speed test only
+# pyzbar>=0.1.9              # QR reading only; needs libzbar
+# python-whois>=0.9          # not used by the bot (WHOIS uses free RDAP)
+# PyMuPDF>=1.24              # try LAST, alone: pip install PyMuPDF
