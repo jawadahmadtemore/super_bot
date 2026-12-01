@@ -62,8 +62,12 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         )
         return
     lang = known_lang
+    try:
+        welcome = _t(lang, "welcome").format(name=user.first_name or user.username or "")
+    except Exception:
+        welcome = _t(lang, "welcome")
     await message.answer(
-        _t(lang, "welcome"),
+        welcome,
         reply_markup=main_menu_kb(lang),
     )
 
@@ -83,13 +87,19 @@ async def cb_language(callback: CallbackQuery, state: FSMContext) -> None:
         pass
     await callback.answer()
     try:
+        welcome = _t(code, "welcome").format(
+            name=(user.first_name or user.username or "")
+        )
+    except Exception:
+        welcome = _t(code, "welcome")
+    try:
         await callback.message.edit_text(
-            _t(code, "language_saved"),
+            welcome,
             reply_markup=main_menu_kb(code),
         )
     except Exception:
         await callback.message.answer(
-            _t(code, "welcome"),
+            welcome,
             reply_markup=main_menu_kb(code),
         )
 

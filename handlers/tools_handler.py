@@ -351,7 +351,7 @@ async def cb_tool(callback: CallbackQuery, state: FSMContext) -> None:
         await handle_security_tool(tool_id, message, lang, state)
         return
     if 193 <= tool_id <= 210:
-        await handle_admin_tool(tool_id, message, lang, state)
+        await handle_admin_tool(tool_id, message, lang, state, user_id=user.id)
         return
 
     # Other choice tools (no input needed): public IP, speed test,

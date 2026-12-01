@@ -122,10 +122,17 @@ async def cmd_admin(message: Message) -> None:
     await message.answer(_t(lang, "admin_panel"), reply_markup=_admin_kb(lang))
 
 
-async def handle_admin_tool(tool_id: int, message: Message, lang: str, state: FSMContext) -> bool:
+async def handle_admin_tool(tool_id: int, message: Message, lang: str, state: FSMContext, user_id: int | None = None) -> bool:
     """Run an admin tool (193-210). Returns True if handled.
-    Denies non-admins immediately."""
-    user_id = message.from_user.id if message.from_user else 0
+    Denies non-admins immediately.
+
+    ``user_id`` must be the user who pressed the button. When this is
+    called from a callback, ``message.from_user`` is the bot itself
+    (the sender of the message), not the clicker, so the caller has
+    to pass ``callback.from_user.id`` explicitly.
+    """
+    if user_id is None:
+        user_id = message.from_user.id if message.from_user else 0
     if not _is_admin(user_id):
         await message.answer(_t(lang, "admin_only"), reply_markup=main_menu_kb(lang))
         return True
@@ -282,7 +289,7 @@ async def cb_toggle_service(callback: CallbackQuery, state: FSMContext) -> None:
         log_error("admin_toggle", str(exc))
     await callback.answer(_t(lang, "service_disabled" if enabled else "service_enabled"))
     # Refresh the toggle list.
-    await handle_admin_tool(204, callback.message, lang, state)
+    await handle_admin_tool(204, callback.message, lang, state, user_id=callback.from_user.id)
 
 
 @router.message(AdminStates.waiting_ban_id)
