@@ -38,6 +38,7 @@ CATEGORIES: list[tuple[str, str, str, str, str]] = [
     ("groups", "👥", "Group Management", "د ګروپ مدیریت", "مدیریت گروه"),
     ("daily", "⏰", "Daily Tools", "ورځني وسایل", "ابزارهای روزانه"),
     ("security", "🔐", "Security Tools", "امنیتي وسایل", "ابزارهای امنیتی"),
+    ("social", "📥", "Social Media Download", "د سوشل میډیا ډاونلوډ", "دانلود شبکه‌های اجتماعی"),
     ("admin", "⚙️", "Admin Panel", "د مدیر برخه", "پنل مدیریت"),
 ]
 

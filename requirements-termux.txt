@@ -21,6 +21,7 @@ python-barcode>=0.15
 requests>=2.32
 aiohttp>=3.10
 python-dotenv>=1.0
+gtts>=2.5
 
 # Optional, install later one at a time (bot works without them):
 # pytesseract>=0.3.13        # OCR only; also needs: pkg install tesseract
@@ -30,3 +31,5 @@ python-dotenv>=1.0
 # pyzbar>=0.1.9              # QR reading only; needs libzbar
 # python-whois>=0.9          # not used by the bot (WHOIS uses free RDAP)
 # PyMuPDF>=1.24              # try LAST, alone: pip install PyMuPDF
+# yt-dlp>=2024.1             # social video download only; heavy on Android,
+#                            # install separately if you need it: pip install yt-dlp

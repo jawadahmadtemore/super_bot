@@ -1,13 +1,17 @@
 """Multilingual strings (en / ps / fa).
 
-Keys must match locales/{en,ps,fa}.json. get_text() falls back to
-English, then to the key itself, so a missing translation never crashes.
+The real translations live in locales/{en,ps,fa}.json and are loaded
+here at import time. The small hardcoded TEXTS below are only a
+fallback so the bot still starts if a locale file is missing.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 TEXTS: dict[str, dict[str, str]] = {
     "en": {
-        "welcome": "👋 Welcome, {name}!\n\nI am the All-in-One Super Bot with 210+ free tools: images, videos, audio, PDF, files, text, internet, calculators, education, games, group tools, daily tools and security.\n\nChoose a category from the menu below, or pick your language first.",
+        "welcome": "👋 Welcome, {name}!\n\nI am the All-in-One Super Bot with 218+ free tools: images, videos, audio, PDF, files, text, internet, calculators, education, games, group tools, daily tools, social media download and security.\n\nChoose a category from the menu below, or pick your language first.",
         "main_menu": "🏠 Main menu — choose a category:",
         "choose_lang": "🌐 Choose your language:",
         "language_set": "✅ Language set to English.",
@@ -25,7 +29,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "cancelled": "❌ Cancelled. Back to the main menu.",
     },
     "ps": {
-        "welcome": "👋 ښه راغلاست، {name}!\n\nزه د ټولو کارونو سوپر بوټ یم چې له ۲۱۰ څخه ډېر وړیا وسایل لري: انځورونه، ویډیوګانې، غږ، PDF، فایلونه، متن، انټرنیټ، حسابوونکي، زده کړه، لوبې، ډلې، ورځني وسایل او امنیت.\n\nله لاندې مینو څخه یوه برخه وټاکئ، یا لومړی خپله ژبه وټاکئ.",
+        "welcome": "👋 ښه راغلاست، {name}!\n\nزه د ټولو کارونو سوپر بوټ یم چې له ۲۱۸ څخه ډېر وړیا وسایل لري: انځورونه، ویډیوګانې، غږ، PDF، فایلونه، متن، انټرنیټ، حسابوونکي، زده کړه، لوبې، ډلې، ورځني وسایل، د سوشل میډیا ډاونلوډ او امنیت.\n\nله لاندې مینو څخه یوه برخه وټاکئ، یا لومړی خپله ژبه وټاکئ.",
         "main_menu": "🏠 اصلي مینو — یوه برخه وټاکئ:",
         "choose_lang": "🌐 خپله ژبه وټاکئ:",
         "language_set": "✅ ژبه په پښتو وټاکل شوه.",
@@ -43,7 +47,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "cancelled": "❌ لغوه شو. اصلي مینو ته بېرته لاړئ.",
     },
     "fa": {
-        "welcome": "👋 خوش آمدید، {name}!\n\nمن سوپر ربات همه‌کاره هستم با بیش از ۲۱۰ ابزار رایگان: تصویر، ویدیو، صدا، PDF، فایل، متن، اینترنت، ماشین‌حساب، آموزش، بازی، ابزار گروه، ابزار روزانه و امنیت.\n\nاز منوی زیر یک دسته را انتخاب کنید، یا ابتدا زبان خود را انتخاب کنید.",
+        "welcome": "👋 خوش آمدید، {name}!\n\nمن سوپر ربات همه‌کاره هستم با بیش از ۲۱۸ ابزار رایگان: تصویر، ویدیو، صدا، PDF، فایل، متن، اینترنت، ماشین‌حساب، آموزش، بازی، ابزار گروه، ابزار روزانه، دانلود شبکه‌های اجتماعی و امنیت.\n\nاز منوی زیر یک دسته را انتخاب کنید، یا ابتدا زبان خود را انتخاب کنید.",
         "main_menu": "🏠 منوی اصلی — یک دسته را انتخاب کنید:",
         "choose_lang": "🌐 زبان خود را انتخاب کنید:",
         "language_set": "✅ زبان به دری تنظیم شد.",
@@ -61,6 +65,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "cancelled": "❌ لغو شد. بازگشت به منوی اصلی.",
     },
 }
+
+# Load the full translations from locales/*.json (they hold 120+ keys;
+# the hardcoded dict above only has the 16 core ones). JSON wins on
+# conflict, so a missing/corrupt JSON file never breaks startup.
+for _lang in ("en", "ps", "fa"):
+    try:
+        _path = Path(__file__).resolve().parent.parent / "locales" / f"{_lang}.json"
+        if _path.is_file():
+            _data = json.loads(_path.read_text(encoding="utf-8"))
+            if isinstance(_data, dict):
+                TEXTS.setdefault(_lang, {}).update(
+                    {str(k): str(v) for k, v in _data.items()}
+                )
+    except Exception:
+        pass
 
 
 def get_text(lang: str, key: str, **kw) -> str:

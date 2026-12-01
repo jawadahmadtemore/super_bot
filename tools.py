@@ -1,4 +1,4 @@
-"""Tool registry for the Telegram Super Bot — all 210 tools.
+"""Tool registry for the Telegram Super Bot — all 218 tools.
 
 Single source of truth: id, category, key, trilingual names, input kind,
 short prompt and what the tool needs. Handlers and keyboards read from here,
@@ -29,6 +29,7 @@ CATEGORIES = {
     "daily": {"en": "⏰ Daily Tools", "ps": "⏰ ورځني وسایل", "fa": "⏰ ابزارهای روزانه"},
     "security": {"en": "🔐 Security Tools", "ps": "🔐 امنیتي وسایل", "fa": "🔐 ابزارهای امنیتی"},
     "admin": {"en": "⚙️ Admin Panel", "ps": "⚙️ د مدیر برخه", "fa": "⚙️ پنل مدیریت"},
+    "social": {"en": "📥 Social Media Download", "ps": "📥 د سوشل میډیا ډاونلوډ", "fa": "📥 دانلود شبکه‌های اجتماعی"},
 }
 
 # Prompt templates per kind: {kind: (en, ps, fa)}.
@@ -82,7 +83,8 @@ _KIND_PROMPTS = {
 }
 
 # Raw table: (key, name_en, name_ps, name_fa, kind, needs)
-# Order is exactly the user's numbered list 1-210.
+# Order is exactly the user's numbered list 1-210, plus 211-218
+# (text-to-speech and social media download, added Dec 2026).
 _RAW = [
     # ---- A. IMAGE TOOLS (1-22) ----
     ("compress_image", "Compress Image", "انځور کمپریس کړئ", "فشرده‌سازی تصویر", "file_image", "image file (JPG/PNG/WEBP, max 20 MB)"),
@@ -314,6 +316,16 @@ _RAW += [
     ("db_backup", "Database Backup", "د ډیټابېس بیک اپ", "پشتیبان‌گیری پایگاه داده", "admin", "admin only — creates a backup file"),
     ("user_search", "User Search", "د کاروونکو لټون", "جستجوی کاربر", "admin", "admin only — name, username or id"),
     ("bot_settings", "Bot Settings", "د بوټ تنظیمات", "تنظیمات ربات", "admin", "admin only — limits, maintenance mode"),
+    # ---- O. TEXT-TO-SPEECH (211-213) ----
+    ("text_to_speech_ps", "Text to Speech (Pashto)", "متن غږ ته بدلول (پښتو)", "تبدیل متن به گفتار (پشتو)", "text", "text in Pashto to read aloud (needs internet; gTTS)"),
+    ("text_to_speech_fa", "Text to Speech (Dari)", "متن غږ ته بدلول (دري)", "تبدیل متن به گفتار (دری)", "text", "text in Dari to read aloud (needs internet; gTTS)"),
+    ("text_to_speech_en", "Text to Speech (English)", "متن غږ ته بدلول (انګلیسي)", "تبدیل متن به گفتار (انگلیسی)", "text", "text in English to read aloud (needs internet; gTTS)"),
+    # ---- P. SOCIAL MEDIA DOWNLOAD (214-218) ----
+    ("download_youtube", "Download YouTube Video", "یوټیوب ویډیو ډاونلوډ", "دانلود ویدیوی یوتیوب", "text", "YouTube URL (needs internet; yt-dlp; max 19 MB)"),
+    ("download_tiktok", "Download TikTok Video", "ټیک ټاک ویډیو ډاونلوډ", "دانلود ویدیوی تیک‌تاک", "text", "TikTok URL (needs internet; yt-dlp; max 19 MB)"),
+    ("download_instagram", "Download Instagram Video", "انسټاګرام ویډیو ډاونلوډ", "دانلود ویدیوی اینستاگرام", "text", "Instagram URL (needs internet; yt-dlp; max 19 MB)"),
+    ("download_facebook", "Download Facebook Video", "فیسبوک ویډیو ډاونلوډ", "دانلود ویدیوی فیسبوک", "text", "Facebook URL (needs internet; yt-dlp; max 19 MB)"),
+    ("social_video_info", "Social Video Info", "د سوشل ویډیو معلومات", "اطلاعات ویدیوی شبکه اجتماعی", "text", "YouTube / TikTok / Instagram / Facebook URL (needs internet; yt-dlp)"),
 ]
 
 # ------------------------------------------------------------------ building
@@ -346,8 +358,12 @@ for _i, _row in enumerate(_RAW, start=1):
         _c = "daily"
     elif _i <= 192:
         _c = "security"
-    else:
+    elif _i <= 210:
         _c = "admin"
+    elif _i <= 213:
+        _c = "audio"  # text-to-speech tools live in the Audio menu
+    else:
+        _c = "social"
     _CATEGORY_OF_ID[_i] = _c
 
 TOOLS: dict[int, dict] = {}
@@ -367,12 +383,12 @@ for _i, (_key, _en, _ps, _fa, _kind, _needs) in enumerate(_RAW, start=1):
         "needs": _needs,
     }
 
-assert len(TOOLS) == 210, f"expected 210 tools, got {len(TOOLS)}"
-assert len({t["key"] for t in TOOLS.values()}) == 210, "duplicate tool keys"
+assert len(TOOLS) == 218, f"expected 218 tools, got {len(TOOLS)}"
+assert len({t["key"] for t in TOOLS.values()}) == 218, "duplicate tool keys"
 
 
 def get_tool(tool_id: int) -> dict | None:
-    """Return the tool dict for id 1-210, or None."""
+    """Return the tool dict for id 1-218, or None."""
     return TOOLS.get(int(tool_id)) if isinstance(tool_id, (int, str)) and str(tool_id).isdigit() else None
 
 

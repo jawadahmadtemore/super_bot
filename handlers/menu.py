@@ -17,7 +17,7 @@ router = Router()
 CATEGORIES = (
     "image", "video", "audio", "pdf", "file", "text", "internet",
     "calculator", "education", "entertainment", "group", "daily",
-    "security", "admin",
+    "security", "social", "admin",
 )
 
 # Exact ReplyKeyboard button titles in English / Pashto / Dari.
@@ -36,6 +36,7 @@ CATEGORY_TITLES = {
     "group": {"👥 Group Management", "👥 د ګروپ مدیریت", "👥 مدیریت گروه"},
     "daily": {"⏰ Daily Tools", "⏰ ورځني وسایل", "⏰ ابزارهای روزانه"},
     "security": {"🔐 Security Tools", "🔐 امنیتي وسایل", "🔐 ابزارهای امنیتی"},
+    "social": {"📥 Social Media Download", "📥 د سوشل میډیا ډاونلوډ", "📥 دانلود شبکه‌های اجتماعی"},
     "admin": {"⚙️ Admin Panel", "⚙️ د مدیر پینل", "⚙️ پنل مدیریت"},
 }
 

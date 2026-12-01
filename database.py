@@ -276,6 +276,26 @@ def get_stats() -> dict:
             conn.close()
 
 
+def get_top_users(limit: int = 5) -> list[dict]:
+    """Top users by number of tool uses (from the existing usage_stats
+    table), each with their user record merged in. Returns [] if none."""
+    with _LOCK:
+        conn = _connect()
+        try:
+            rows = conn.execute(
+                """SELECT u.user_id, u.username, u.full_name, u.language,
+                          u.is_banned, u.created_at, COUNT(s.id) AS uses
+                   FROM usage_stats s
+                   JOIN users u ON u.user_id = s.user_id
+                   GROUP BY s.user_id
+                   ORDER BY uses DESC LIMIT ?""",
+                (int(limit),),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+
 # ---------------------------------------------------------------- notes / todos / reminders
 def add_note(user_id: int, title: str, content: str = "") -> int:
     with _LOCK:
@@ -528,7 +548,7 @@ def is_service_enabled(tool_id: str) -> bool:
 __all__ = [
     "init_db", "upsert_user", "get_user", "get_all_users",
     "set_language", "get_language", "is_banned", "ban_user", "unban_user",
-    "log_usage", "get_stats",
+    "log_usage", "get_stats", "get_top_users",
     "add_note", "list_notes", "add_todo", "list_todos", "toggle_todo",
     "add_reminder", "get_due_reminders", "mark_reminder_done",
     "set_group_setting", "get_group_setting",

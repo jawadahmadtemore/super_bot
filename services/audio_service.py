@@ -250,10 +250,49 @@ async def split_audio(input_path: Path, out_dir: Path, parts: int = 2,
     return outs
 
 
+def text_to_speech(text: str, lang_code: str, out_path: Path) -> tuple[Path, str, bool]:
+    """Read ``text`` aloud with gTTS (free Google TTS, needs internet).
+
+    Returns (mp3_path, voice_lang_used, fell_back_to_english).
+    gTTS is imported lazily, so the bot starts fine without it.
+    Pashto ('ps'): gTTS accepts the code but Google's Pashto voice is
+    weak — if it fails we fall back to the English voice and report it.
+    """
+    clean = (text or "").strip()
+    if not clean:
+        raise ValueError("No text to read aloud.")
+    if len(clean) > 2000:
+        raise ValueError("Text is too long for text-to-speech (max 2000 characters).")
+    try:
+        from gtts import gTTS  # type: ignore[import-untyped]
+    except ImportError:
+        raise RuntimeError(
+            "Text-to-speech needs the gtts package. Install it with: pip install gtts"
+        )
+    out = _prepare_output(Path(out_path))
+    if out.suffix.lower() != ".mp3":
+        out = out.with_suffix(".mp3")
+    requested = (lang_code or "en").lower()
+    # Try the requested voice first, then English as a fallback.
+    for attempt, code in enumerate(dict.fromkeys([requested, "en"])):
+        try:
+            gTTS(text=clean, lang=code, slow=False).save(str(out))
+            if out.is_file() and out.stat().st_size > 0:
+                return out, code, attempt > 0
+        except Exception:
+            if out.exists():
+                out.unlink(missing_ok=True)
+            continue
+    raise RuntimeError(
+        "Text-to-speech failed. Check the internet connection and try a shorter text."
+    )
+
+
 __all__ = [
     "MAX_FILE_SIZE", "cut_audio", "merge_audio", "convert_mp3_wav",
     "convert_wav_mp3", "compress_audio", "volume_change", "normalize_audio",
     "add_fade", "remove_silence", "audio_info", "split_audio",
+    "text_to_speech",
 ]
 
 

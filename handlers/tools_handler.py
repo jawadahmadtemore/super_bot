@@ -63,6 +63,7 @@ Assumed service signatures (services/*, as specified for Part C):
         volume_converter(text) -> str, area_calculator(text) -> str,
         interest_calculator(text) -> str, solve_equation(text) -> str
 """
+import asyncio
 import inspect
 import shutil
 from pathlib import Path
@@ -83,7 +84,7 @@ from handlers.security import handle_security_tool
 from keyboards.main_menu import back_kb, category_kb, main_menu_kb
 from services import (
     audio_service, calc_service, file_service, image_service,
-    internet_service, pdf_service, text_service, video_service,
+    internet_service, pdf_service, social_service, text_service, video_service,
 )
 from tools import TOOLS, get_tool
 from utils.i18n import get_text
@@ -164,13 +165,15 @@ def _tool_category(tool_id: int, tool) -> str:
     cat = _tool_field(tool, "category")
     if cat:
         return str(cat)
-    for slug, (lo, hi) in {
-        "image": (1, 22), "video": (23, 39), "audio": (40, 51), "pdf": (52, 66),
-        "file": (67, 82), "text": (83, 101), "internet": (102, 117),
-        "calculator": (118, 132), "education": (133, 144), "entertainment": (145, 155),
-        "group": (156, 171), "daily": (172, 182), "security": (183, 192),
-        "admin": (193, 210),
-    }.items():
+    # List (not a dict) — "audio" covers two ranges (40-51 and 211-213).
+    for slug, (lo, hi) in [
+        ("image", (1, 22)), ("video", (23, 39)), ("audio", (40, 51)),
+        ("pdf", (52, 66)), ("file", (67, 82)), ("text", (83, 101)),
+        ("internet", (102, 117)), ("calculator", (118, 132)),
+        ("education", (133, 144)), ("entertainment", (145, 155)),
+        ("group", (156, 171)), ("daily", (172, 182)), ("security", (183, 192)),
+        ("admin", (193, 210)), ("audio", (211, 213)), ("social", (214, 218)),
+    ]:
         if lo <= tool_id <= hi:
             return slug
     return "text"
@@ -496,6 +499,11 @@ async def msg_tool_input(message: Message, state: FSMContext) -> None:
         await state.clear()
         progress = await message.answer(_t(lang, "processing"))
         try:
+            if 211 <= tool_id <= 218:
+                # TTS / social tools send voice/video themselves.
+                await _handle_new_tool(tool_id, message, lang, user_id)
+                await progress.delete()
+                return
             result = await _dispatch_text_tool(tool_id, message, param, user_id)
             await progress.delete()
             await _send_result(message, result, lang)
@@ -531,6 +539,93 @@ async def msg_tool_input(message: Message, state: FSMContext) -> None:
     finally:
         if in_path:
             _cleanup([in_path])
+
+
+# ---------------------------------------------------------------- new tools (211-218)
+
+_TTS_LANG = {211: "ps", 212: "fa", 213: "en"}
+_SOCIAL_SITES = {
+    214: ("YouTube", ("youtube.com", "youtu.be")),
+    215: ("TikTok", ("tiktok.com",)),
+    216: ("Instagram", ("instagram.com",)),
+    217: ("Facebook", ("facebook.com", "fb.watch")),
+}
+
+
+def _fmt_duration(seconds) -> str:
+    try:
+        s = int(seconds or 0)
+        return f"{s // 60}:{s % 60:02d}"
+    except Exception:
+        return "?"
+
+
+async def _handle_new_tool(tool_id: int, message: Message, lang: str, user_id: int) -> None:
+    """Tools 211-218: text-to-speech (211-213) and social download (214-218).
+    These send voice/video directly instead of returning a result."""
+    text = (message.text or "").strip()
+    if 211 <= tool_id <= 213:
+        code = _TTS_LANG[tool_id]
+        out = _out_path(user_id, tool_id, ".mp3")
+        try:
+            path, used, fell_back = await asyncio.to_thread(
+                audio_service.text_to_speech, text, code, out)
+        except RuntimeError as exc:
+            if "gtts" in str(exc):
+                await message.answer(_t(lang, "tts_not_installed"), reply_markup=back_kb(lang))
+            else:
+                await message.answer(f"{_t(lang, 'error')}\n{str(exc)[:300]}", reply_markup=back_kb(lang))
+            return
+        try:
+            await message.answer_voice(FSInputFile(path), reply_markup=back_kb(lang))
+            if fell_back:
+                await message.answer(_t(lang, "tts_fallback"), reply_markup=back_kb(lang))
+        finally:
+            Path(path).unlink(missing_ok=True)
+        return
+
+    # 214-218: social media.
+    url = text
+    if not url.lower().startswith("http"):
+        await message.answer(_t(lang, "social_invalid_url"), reply_markup=back_kb(lang))
+        return
+    if tool_id == 218:
+        try:
+            info = await asyncio.to_thread(social_service.get_video_info, url)
+        except (ValueError, RuntimeError) as exc:
+            await message.answer(f"{_t(lang, 'social_failed')}\n{str(exc)[:300]}", reply_markup=back_kb(lang))
+            return
+        await message.answer(
+            _t(lang, "social_info").format(
+                title=info.get("title") or "?",
+                uploader=info.get("uploader") or "?",
+                duration=_fmt_duration(info.get("duration")),
+                views=info.get("view_count") if info.get("view_count") is not None else "?",
+            ),
+            reply_markup=back_kb(lang),
+        )
+        return
+    site, domains = _SOCIAL_SITES[tool_id]
+    if not any(d in url.lower() for d in domains):
+        await message.answer(_t(lang, "social_wrong_site").format(site=site),
+                             reply_markup=back_kb(lang))
+        return
+    out_dir = TEMP_DIR / f"dl_{user_id}_{tool_id}"
+    try:
+        path, title = await asyncio.to_thread(
+            social_service.download_video, url, out_dir)
+    except (ValueError, RuntimeError) as exc:
+        await message.answer(f"{_t(lang, 'social_failed')}\n{str(exc)[:300]}", reply_markup=back_kb(lang))
+        return
+    try:
+        await message.answer_video(
+            FSInputFile(path), caption=str(title)[:200], reply_markup=back_kb(lang))
+    finally:
+        _cleanup([path])
+        try:
+            out_dir.rmdir()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------- dispatch

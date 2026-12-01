@@ -19,8 +19,8 @@ from aiogram.types import (
 
 from config import ADMIN_ID
 from database import (
-    ban_user, get_all_users, get_language, get_stats, is_banned, log_error,
-    set_service_enabled, is_service_enabled, unban_user,
+    ban_user, get_all_users, get_language, get_stats, get_top_users,
+    is_banned, log_error, set_service_enabled, is_service_enabled, unban_user,
 )
 from keyboards.main_menu import back_kb, main_menu_kb
 from tools import TOOLS
@@ -59,58 +59,122 @@ def _is_admin(user_id: int) -> bool:
     return ADMIN_ID is not None and user_id == ADMIN_ID
 
 
-def _tool_name(tool_id: int) -> str:
+def _tool_name(tool_id: int, lang: str = "en") -> str:
     try:
-        tool = TOOLS.get(tool_id) if isinstance(TOOLS, dict) else None
+        tool = TOOLS.get(int(tool_id)) if isinstance(TOOLS, dict) else None
         if tool is None:
             return str(tool_id)
         if isinstance(tool, dict):
-            return str(tool.get("name") or tool.get("title") or tool_id)
+            return str(tool.get(f"name_{lang}") or tool.get("name_en")
+                       or tool.get("name") or tool.get("title") or tool_id)
         return str(getattr(tool, "name", tool_id))
     except Exception:
         return str(tool_id)
 
 
+def _fmt_date(epoch) -> str:
+    """Epoch seconds -> YYYY-MM-DD, or '?' if unknown."""
+    try:
+        import datetime
+        return datetime.datetime.fromtimestamp(int(epoch)).strftime("%Y-%m-%d")
+    except Exception:
+        return "?"
+
+
+def _user_line(u: dict, lang: str, uses=None) -> str:
+    name = (u.get("full_name") or u.get("first_name") or "").strip() or "?"
+    username = u.get("username")
+    handle = f"@{username}" if username else "—"
+    lang_name = {"en": "English", "ps": "پښتو", "fa": "دري"}.get(
+        u.get("language") or "en", u.get("language") or "?")
+    banned = " 🚫" if u.get("is_banned") else ""
+    parts = [f"• {name} {handle}{banned}",
+             f"  ID: {u.get('user_id', u.get('id', '?'))} · "
+             f"{_t(lang, 'user_language')}: {lang_name} · "
+             f"{_t(lang, 'user_joined')}: {_fmt_date(u.get('created_at'))}"]
+    if uses is not None:
+        parts[1] += f" · {uses} {_t(lang, 'user_uses')}"
+    return "\n".join(parts)
+
+
 def _admin_kb(lang: str) -> InlineKeyboardMarkup:
+    """Grouped, localised admin panel. Buttons use the existing
+    tool:193-210 ids, so the Pashto fix (user_id passed explicitly
+    in tools_handler) applies to every button here."""
+    b = lambda key, cb: InlineKeyboardButton(text=_t(lang, key), callback_data=cb)
     rows = [
-        [InlineKeyboardButton(text="👥 Users / Stats", callback_data="tool:195"),
-         InlineKeyboardButton(text="📊 Bot Statistics", callback_data="tool:199")],
-        [InlineKeyboardButton(text="📣 Broadcast", callback_data="tool:198"),
-         InlineKeyboardButton(text="🔍 Search User", callback_data="tool:209")],
-        [InlineKeyboardButton(text="🚫 Ban User", callback_data="tool:196"),
-         InlineKeyboardButton(text="✅ Unban User", callback_data="tool:197")],
-        [InlineKeyboardButton(text="📅 Daily Usage", callback_data="tool:200"),
-         InlineKeyboardButton(text="🔥 Most Used Tools", callback_data="tool:201")],
-        [InlineKeyboardButton(text="🧩 Enable/Disable Services", callback_data="tool:204"),
-         InlineKeyboardButton(text="📋 Error Logs", callback_data="tool:207")],
-        [InlineKeyboardButton(text="💾 Backup Database", callback_data="tool:208"),
-         InlineKeyboardButton(text="♻️ Restore Database", callback_data="admin_restore")],
-        [InlineKeyboardButton(text="⚙️ Bot Settings", callback_data="tool:210")],
-        [InlineKeyboardButton(text="🔙 Main Menu", callback_data="back_main")],
+        # 📊 Stats
+        [b("admin_btn_users", "tool:195"),
+         b("admin_btn_stats", "tool:199")],
+        [b("admin_btn_daily", "tool:200"),
+         b("admin_btn_top", "tool:201")],
+        # 👥 Users
+        [b("admin_btn_user_details", "tool:195"),
+         b("admin_btn_search", "tool:209")],
+        [b("admin_btn_ban", "tool:196"),
+         b("admin_btn_unban", "tool:197")],
+        # 📣 Broadcast
+        [b("admin_btn_broadcast", "tool:198")],
+        # 🧩 Services & logs
+        [b("admin_btn_services", "tool:204"),
+         b("admin_btn_errors", "tool:207")],
+        # 💾 Backup / restore
+        [b("admin_btn_backup", "tool:208"),
+         b("admin_btn_restore", "admin_restore")],
+        # ⚙️ Settings
+        [b("admin_btn_settings", "tool:210")],
+        [InlineKeyboardButton(text=_t(lang, "main"), callback_data="back_main")],
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _stats_text(lang: str) -> str:
+    """Beautiful admin panel: totals, then top 5 users by usage
+    (or the 5 newest users if nobody has used a tool yet).
+    get_stats() keys are total_users / active_today / total_uses /
+    banned_users / top_tools — the old code read different keys
+    and always showed '?'."""
     try:
         stats = get_stats() or {}
     except Exception as exc:
         log_error("admin_stats", str(exc))
         stats = {}
     if isinstance(stats, dict):
-        total = stats.get("total_users", stats.get("users", "?"))
-        active = stats.get("active_users", "?")
-        blocked = stats.get("banned_users", stats.get("blocked_users", "?"))
-        usage = stats.get("total_usage", stats.get("usage", "?"))
+        total = stats.get("total_users", "?")
+        active = stats.get("active_today", stats.get("active_users", "?"))
+        blocked = stats.get("banned_users", "?")
+        usage = stats.get("total_uses", stats.get("total_usage", "?"))
     else:
         total = active = blocked = usage = "?"
-    return (
-        f"📊 {_t(lang, 'bot_statistics')}\n\n"
-        f"👥 {_t(lang, 'total_users')}: {total}\n"
-        f"✅ {_t(lang, 'active_users')}: {active}\n"
-        f"🚫 {_t(lang, 'blocked_users')}: {blocked}\n"
-        f"🔧 {_t(lang, 'total_usage')}: {usage}"
-    )
+    lines = [
+        f"✨ ━━━ {_t(lang, 'admin_panel')} ━━━ ✨",
+        "",
+        f"{_t(lang, 'bot_statistics')}",
+        f"{_t(lang, 'total_users')}: {total}",
+        f"{_t(lang, 'active_users')}: {active}",
+        f"{_t(lang, 'blocked_users')}: {blocked}",
+        f"{_t(lang, 'total_usage')}: {usage}",
+        "",
+    ]
+    # Top 5 users by usage (real data from usage_stats).
+    try:
+        top_users = get_top_users(5) or []
+    except Exception:
+        top_users = []
+    if top_users:
+        lines.append(f"{_t(lang, 'admin_top_users')}")
+        for u in top_users:
+            lines.append(_user_line(u, lang, uses=u.get("uses")))
+    else:
+        try:
+            newest = (get_all_users() or [])[:5]
+        except Exception:
+            newest = []
+        if newest:
+            lines.append(f"{_t(lang, 'admin_newest_users')}")
+            for u in newest:
+                lines.append(_user_line(u, lang))
+    return "\n".join(lines)
 
 
 @router.message(Command("admin"))
@@ -179,7 +243,10 @@ async def handle_admin_tool(tool_id: int, message: Message, lang: str, state: FS
             lines = []
             for item in most[:10]:
                 if isinstance(item, dict):
-                    lines.append(f"• {_tool_name(item.get('tool_id', '?'))}: {item.get('count', '?')}")
+                    lines.append(f"• {_tool_name(item.get('tool_id', '?'), lang)}: {item.get('count', '?')}")
+                elif isinstance(item, (list, tuple)) and len(item) >= 2:
+                    # get_stats() returns top_tools as (tool_id, count) tuples.
+                    lines.append(f"• {_tool_name(item[0], lang)}: {item[1]}")
                 else:
                     lines.append(f"• {item}")
             text = _t(lang, "most_used_tools") + "\n" + "\n".join(lines)
@@ -205,7 +272,7 @@ async def handle_admin_tool(tool_id: int, message: Message, lang: str, state: FS
             except Exception:
                 enabled = True
             rows.append([InlineKeyboardButton(
-                text=f"{'✅' if enabled else '❌'} {_tool_name(tid)}",
+                text=f"{'✅' if enabled else '❌'} {_tool_name(tid, lang)}",
                 callback_data=f"admin_toggle:{tid}",
             )])
         rows.append([InlineKeyboardButton(text="🔙 Back", callback_data="tool:193")])
