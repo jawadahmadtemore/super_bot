@@ -183,3 +183,60 @@ super_bot/
 - Uploaded files are never executed, only read as data. Size and type
   are checked, filenames are sanitised, and temp files are auto-cleaned.
 - Only the `ADMIN_ID` in `.env` can open the Admin Panel.
+
+## 13. Advertisements
+
+Ads appear **only** in the main menu, as a separate message below the
+main-menu buttons, labelled "📢 Sponsored". They never appear before,
+during or after a service, or in any other menu.
+
+### How to add an ad (admin only)
+
+1. Telegram: `/admin` → **📢 Advertisements** → **➕ Add New Ad**.
+2. Answer the wizard in order: Title → Description → Button Text →
+   Destination URL (must start with `http://` or `https://`) →
+   Start Date → End Date → Daily Impression Limit → Total Impression
+   Limit → Priority → Price → Status (`active` / `inactive`).
+   Send `-` to skip a date or a limit.
+3. Check the summary and press **✅ Confirm** (or **✏️ Edit** to start
+   over, **❌ Cancel** to abort). Nothing is saved until you confirm.
+
+### Manage ads
+
+In the same **📢 Advertisements** menu: **All / Active / Inactive**
+lists, **Edit** (pick an ad ID, then a field), **Delete** (with
+confirmation), **Activate / Deactivate**, and **Preview** (shows the ad
+exactly as users see it).
+
+### Frequency (how often users see ads)
+
+Default: at most **3 ads per user per day**, one ad at a time, rotating
+by priority (highest first) and then least-shown today. The same ad is
+not shown twice in a row to the same user when another ad is available.
+Change it in **Ad Settings**: `max_ads_per_user_per_day`,
+`ads_enabled` (on/off), `rotation` (on/off), `default_duration_days`,
+`max_daily_impressions`, `max_total_impressions`, `auto_expire`
+(expired ads are deactivated automatically), `display_mode`.
+
+### Statistics and revenue
+
+- **Ad Statistics**: total/active/inactive ads, total and unique
+  impressions, total clicks, CTR %, daily and monthly impressions /
+  clicks, and a per-ad performance table.
+- **Ad Revenue**: total / today's / monthly revenue, pending and
+  completed payments, payment history. Revenue counts **only**
+  payments an admin has confirmed.
+- **Advertisers**: add / view / edit / delete advertisers, with contact
+  info, balance, active campaigns and payment history.
+- **Payments**: add a payment (it starts as **pending**), then
+  **Confirm** (counts as revenue, adds to the advertiser balance) or
+  **Reject**. Only an admin can confirm a payment.
+
+### Honest limit: clicks
+
+A Telegram URL button opens the link directly and Telegram never tells
+the bot about that tap, so a direct URL-button click **cannot** be
+counted by any bot. The ad is therefore shown with a tap-to-open
+button first: tapping it records one counted click (one per user per
+ad per hour, to stop duplicates) and then reveals the real URL button.
+Impressions are counted only when the ad message is actually sent.

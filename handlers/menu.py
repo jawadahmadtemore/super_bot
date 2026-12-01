@@ -104,6 +104,11 @@ async def cb_back_main(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.message.answer(
             _t(lang, "main_menu"), reply_markup=main_menu_kb(lang)
         )
+    try:
+        from handlers.ads import show_main_menu_ad
+        await show_main_menu_ad(callback.message, callback.from_user.id, lang)
+    except Exception:
+        pass
 
 
 @router.callback_query(F.data.startswith("back_cat:"))
@@ -129,6 +134,11 @@ async def msg_back(message: Message, state: FSMContext) -> None:
     await state.clear()
     lang = _lang(message.from_user.id) if message.from_user else "en"
     await message.answer(_t(lang, "main_menu"), reply_markup=main_menu_kb(lang))
+    try:
+        from handlers.ads import show_main_menu_ad
+        await show_main_menu_ad(message, message.from_user.id, lang)
+    except Exception:
+        pass
 
 
 @router.message(F.text)

@@ -31,6 +31,7 @@ ROUTER_MODULES = [
     "handlers.menu",
     "handlers.tools_handler",
     "handlers.admin",
+    "handlers.ads",
     "handlers.groups",
     "handlers.daily",
     "handlers.games",

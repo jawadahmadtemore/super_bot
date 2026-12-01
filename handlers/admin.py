@@ -56,7 +56,9 @@ def _lang(user_id: int) -> str:
 
 
 def _is_admin(user_id: int) -> bool:
-    return ADMIN_ID is not None and user_id == ADMIN_ID
+    # ADMIN_ID 0 means 'not configured' — nobody is admin then
+    # (no real Telegram user has id 0).
+    return bool(ADMIN_ID) and user_id == ADMIN_ID
 
 
 def _tool_name(tool_id: int, lang: str = "en") -> str:
@@ -121,6 +123,8 @@ def _admin_kb(lang: str) -> InlineKeyboardMarkup:
         # 💾 Backup / restore
         [b("admin_btn_backup", "tool:208"),
          b("admin_btn_restore", "admin_restore")],
+        # 📢 Advertisements (handlers/ads.py — full management system)
+        [b("admin_btn_ads", "ads_menu")],
         # ⚙️ Settings
         [b("admin_btn_settings", "tool:210")],
         [InlineKeyboardButton(text=_t(lang, "main"), callback_data="back_main")],
